@@ -169,7 +169,7 @@ Same computer as the replication, two pinned CPU cores, real time. The plan (set
 
 C1 is missed again, C2 to C5 pass. The difference between the planners can be chance (Fisher's exact test, p = 0.51). The wall hits of FSDP are at three places: s = 41 m (7, all after the pass), 59 to 60 m (3) and 76 m (4). If an encounter ended with the pass itself, FSDP would have 37 of 44 (84.1 %) and the Predictive Spliner still 26 of 44; this way of counting was found after the first runs and is not used for the result.
 
-No encounter of FSDP ended with a contact. After some of the wall hits, the simulated opponent, which does not react, ran through the stopped car about 1.5 s later (7 signals of the race_stack's detector in the four sessions); these are not counted.
+In these four sessions no encounter of FSDP ended with a contact (but see the final test). After some of the wall hits, the simulated opponent, which does not react, ran through the stopped car about 1.5 s later (7 signals of the race_stack's detector in the four sessions); these are not counted.
 
 **Two variants of FSDP**, two sessions each:
 
@@ -182,7 +182,7 @@ No encounter of FSDP ended with a contact. After some of the wall hits, the simu
 - With OSQP the success rate is that of the paper, but C4 fails: the steering rate is as high as the baseline's (0.57 and 0.58) and the jerk is higher (8.19 and 6.75). So neither solver gives all results of the paper at the same time.
 - OSQP needs one more change: `m.setup` raises a `ValueError` when a lower limit is above the upper limit, which would stop the node. `docker/solver_osqp.patch` returns "no solution" in this case. This happened often (127 and 114 times in the two sessions).
 - **Why the solver matters.** We stored 104 problems of the MPC in one more session (150 s, not counted) and solved them with both. OSQP finds no solution for 76 of them; for 48 the lower limit is above the upper one. In the other 28, OSQP keeps the limits within 1 cm, and the PTC solution exceeds them in all 28, by 0.75 m in the median, and stays close to the reference path. So PTC publishes paths where the limits cannot be kept, and OSQP waits for a better place: 21 of its 21 passes are between s = 27 and 35 m.
-- **Wall hits.** In all 6 wall hits of the two new sessions the car followed the last planned path within 5 cm, and this path itself had only 0.11 to 0.21 m between the centre of the car and the wall. The same holds for the 10 wall hits with the controller of the simulated car (0.13 to 0.19 m). The limits of the MPC ask for about 0.33 m (`0.5 * width_car + half_width + margin`), but PTC does not enforce them, and the two other checks (`gen_raw_traj_cpp`, `check_fit_traj_valid`) ask for 0.10 m (`safe_dist`). The parameter `spline_bound_mindist` (0.20 m) is read, but not used by FSDP. We did not test a larger `safe_dist`.
+- **Wall hits.** In all 6 wall hits of the two new sessions, and in the 4 of the final test, the car followed the last planned path within 6 cm, and this path itself had only 0.11 to 0.21 m between the centre of the car and the wall. The same holds for the 10 wall hits with the controller of the simulated car (0.13 to 0.19 m). The limits of the MPC ask for about 0.33 m (`0.5 * width_car + half_width + margin`), but PTC does not enforce them, and the two other checks (`gen_raw_traj_cpp`, `check_fit_traj_valid`) ask for 0.10 m (`safe_dist`). The parameter `spline_bound_mindist` (0.20 m) is used only to choose the side (`_more_space`), not to limit the path. We did not test a larger `safe_dist`.
 
 **Installation, checked once more**
 
@@ -192,3 +192,25 @@ No encounter of FSDP ended with a contact. After some of the wall hits, the simu
 - With scikit-learn 1.0.2 the GP node of the Predictive Spliner stops with the same `ValueError` as before.
 
 The variant with OSQP: add `-e SOLVER=osqp -e PLANNERS=fsdp:0.43 -e SESSIONS=2` to the `docker run` command.
+
+**Final test**, from a fresh clone of this branch, default command (20 minutes, load of the computer 10 to 13, rates at least 0.98):
+
+```
+planner                     ok/crash    R %    l m    T s    jerk  steer  time ms
+fsdp                ours         6/5  54.55  19.68   4.20    8.38   0.45     2.59
+fsdp                paper             90.90  22.67   4.85   42.72   0.40    10.43
+  crashes: 1 contacts with the opponent, 4 wall hits, 3 of them after the pass
+predictive_spliner  ours         7/4  63.64  18.62   4.43    8.76   0.53     7.41
+predictive_spliner  paper             81.81  23.15   5.23   93.64   0.50    40.17
+  crashes: 4 contacts with the opponent, 0 wall hits, 0 of them after the pass
+[demo] FAIL C1 success rate >= 81.8 %, >= 11 events
+[demo] ok   C2 l and T within 25 % of the paper
+[demo] FAIL C3 success rate >= Pred. Spliner
+[demo] ok   C4 jerk and steering rate < Pred. Spliner
+[demo] ok   C5 planner time at least 50 % lower
+[demo] RESULT: FAIL
+```
+
+- This session has the first contact of FSDP in a judged session: at s = 22.6 m the car stopped an overtake that it had just begun and touched the opponent from behind.
+- **All five sessions together** (55 encounters per planner): FSDP 36, 65.5 % (95 % interval 52 to 77 %), with 18 wall hits and 1 contact; Predictive Spliner 33, 60.0 % (47 to 72 %), with 22 contacts. FSDP: l 21.83 m, T 4.08 s, jerk 6.16 m/s³, steering rate 0.38 rad/s, planner time 2.77 ms (8.3 ms above 0.5 ms). Predictive Spliner: 17.50 m, 4.09 s, 7.18, 0.57, 7.30 ms (51.2 ms). With the pass as the end of an encounter: 46 of 55 (83.6 %) and 33 of 55.
+- A short test of `-e SOLVER=osqp -e PLANNERS=fsdp:0.43 -e EVENTS=2`: the command works; one overtake and one wall hit, at s = 58 m in the first encounter, the same place and moment as the only crash of the two sessions above. With this test OSQP has 22 of 24 encounters (91.7 %).

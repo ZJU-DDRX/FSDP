@@ -1,0 +1,11 @@
+<?xml version="1.0"?>
+<!-- race_stack's headtohead.launch (perception:=False) plus the planner:=fsdp case described in the README. -->
+<launch>
+  <arg name="planner" default="fsdp"/>
+  <include file="$(find stack_master)/launch/headtohead.launch">
+    <arg name="planner" value="$(arg planner)"/>
+    <arg name="perception" value="False"/>
+    <arg name="measure" value="True"/>
+  </include>
+  <include if="$(eval planner == 'fsdp')" file="$(find fsdp)/launch/fsdp.launch"/>
+</launch>

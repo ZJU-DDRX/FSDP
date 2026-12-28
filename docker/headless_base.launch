@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<!-- race_stack's base_system.launch with sim:=True, without RViz and without the lap analyser. -->
+<launch>
+  <arg name="map_name" default="f"/>
+  <arg name="racecar_version" default="SIM"/>
+  <arg name="tire_model" default="pacejka"/>
+  <param name="racecar_version" value="$(arg racecar_version)"/>
+  <param name="/sim" value="True"/>
+  <include file="$(find f1tenth_simulator)/launch/pbl_sim.launch">
+    <arg name="mapping_bool" value="False"/>
+    <arg name="rviz" value="False"/>
+    <arg name="map_name" value="$(arg map_name)"/>
+    <arg name="racecar_version" value="$(arg racecar_version)"/>
+    <arg name="tire_model" value="$(arg tire_model)"/>
+  </include>
+  <include file="$(find frenet_odom_republisher)/launch/frenet_odom_republisher.launch"/>
+</launch>

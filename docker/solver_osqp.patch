@@ -1,0 +1,23 @@
+--- a/src/mpc/mpc_tracking_controller_ca.py
++++ b/src/mpc/mpc_tracking_controller_ca.py
+@@ -261,7 +261,7 @@
+     #         Bd_list.append(Bd)
+     #     return Ad_list, Bd_list
+     
+-    def solve_qp(self, x0, x_ref, u_ref, l_bound, r_bound, solver_type="ptc"): # Solver backend selector
++    def solve_qp(self, x0, x_ref, u_ref, l_bound, r_bound, solver_type="osqp"): # Solver backend selector
+         """ 
+         solve QP problem using Ultimate C++ Builder and selectable solver.
+         """
+@@ -292,7 +292,10 @@
+                 P = sparse.csc_matrix(P_dense)
+                 A = sparse.csc_matrix(A_dense)
+                 m = osqp.OSQP()
+-                m.setup(P=P, q=q, A=A, l=l, u=u, verbose=False)
++                try:
++                    m.setup(P=P, q=q, A=A, l=l, u=u, verbose=False)
++                except ValueError:  # lower limit above upper limit: no solution
++                    return None, None
+                 res = m.solve()
+                 if res.info.status == 'solved' or res.info.status == 'solved inaccurate':
+                     optimal_control = res.x
